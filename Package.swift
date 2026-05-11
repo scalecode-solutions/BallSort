@@ -11,6 +11,12 @@ let package = Package(
         .library(name: "BallSortKit", targets: ["BallSortKit"]),
         .library(name: "BallSortUI", targets: ["BallSortUI"]),
     ],
+    dependencies: [
+        .package(
+            url: "https://github.com/scalecode-solutions/scalecode-metal-plugin.git",
+            from: "1.0.0"
+        ),
+    ],
     targets: [
         .target(
             name: "BallSortKit",
@@ -29,13 +35,8 @@ let package = Package(
             // treating them as un-handled resources.
             exclude: ["Shaders"],
             plugins: [
-                .plugin(name: "BallSortShaders"),
+                .plugin(name: "MetalShadersPlugin", package: "scalecode-metal-plugin"),
             ]
-        ),
-        .plugin(
-            name: "BallSortShaders",
-            capability: .buildTool(),
-            path: "Plugins/BallSortShaders"
         ),
         .testTarget(
             name: "BallSortKitTests",

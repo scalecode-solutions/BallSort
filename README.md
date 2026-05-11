@@ -25,7 +25,7 @@ In your project's `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/scalecode-solutions/BallSort.git", from: "0.4.0"),
+    .package(url: "https://github.com/scalecode-solutions/BallSort.git", from: "0.5.0"),
 ],
 targets: [
     .target(
@@ -152,13 +152,14 @@ BallSortUI   (SwiftUI 6)
 └── Haptics     BallHaptic → SensoryFeedback
 ```
 
-The `Plugins/BallSortShaders` build-tool plugin compiles every `.metal`
-file in `Sources/BallSortUI/Shaders/` into a single `default.metallib`
-inside BallSortUI's resource bundle, so `ShaderLibrary.bundle(.module)` finds
-them at runtime with no work on the consumer side. The plugin is named
-`BallSortShaders` (not the generic `CompileMetalShaders`) so it doesn't
-collide with the same-shaped plugin in sibling packages like PegGame when
-both are dependencies of the same app.
+The Metal shaders are compiled by the
+[scalecode-metal-plugin](https://github.com/scalecode-solutions/scalecode-metal-plugin)
+build-tool plugin (declared as a SPM dependency, not in-tree). It picks
+up every `.metal` in `Sources/BallSortUI/Shaders/` and links them into
+a single `default.metallib` resource, so `ShaderLibrary.bundle(.module)`
+resolves them at runtime with no consumer wiring. Extracting it lets
+any future game package share the same toolchain shell-out instead of
+copy-pasting it.
 
 ## Stats backends
 
