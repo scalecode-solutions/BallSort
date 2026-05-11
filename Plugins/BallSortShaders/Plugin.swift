@@ -11,8 +11,12 @@ import PackagePlugin
 ///
 /// The resulting library lands in BallSortUI's resource bundle, where
 /// `ShaderLibrary.bundle(.module)` can resolve it at runtime.
+///
+/// Named `BallSortShaders` (not the generic `CompileMetalShaders`) so it
+/// doesn't collide with the same-shaped plugin in sibling packages like
+/// PegGame when both are dependencies of the same app.
 @main
-struct CompileMetalShadersPlugin: BuildToolPlugin {
+struct BallSortShadersPlugin: BuildToolPlugin {
 
     func createBuildCommands(
         context: PluginContext,

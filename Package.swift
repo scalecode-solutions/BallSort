@@ -29,13 +29,13 @@ let package = Package(
             // treating them as un-handled resources.
             exclude: ["Shaders"],
             plugins: [
-                .plugin(name: "CompileMetalShaders"),
+                .plugin(name: "BallSortShaders"),
             ]
         ),
         .plugin(
-            name: "CompileMetalShaders",
+            name: "BallSortShaders",
             capability: .buildTool(),
-            path: "Plugins/CompileMetalShaders"
+            path: "Plugins/BallSortShaders"
         ),
         .testTarget(
             name: "BallSortKitTests",
