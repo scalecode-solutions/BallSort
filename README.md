@@ -25,7 +25,7 @@ In your project's `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/scalecode-solutions/BallSort.git", from: "0.2.0"),
+    .package(url: "https://github.com/scalecode-solutions/BallSort.git", from: "0.3.0"),
 ],
 targets: [
     .target(

@@ -6,7 +6,7 @@ struct ContentView: View {
     let progressStore: any ProgressStore
 
     var body: some View {
-        BallSortRootView(progressStore: progressStore)
+        BallSortGameView(progressStore: progressStore)
     }
 }
 

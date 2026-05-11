@@ -189,6 +189,18 @@ public final class BallSortViewModel {
         }
     }
 
+    /// Restart the current level under a (possibly different) ruleset. Used
+    /// by the Settings sheet when the player flips the Run Moves toggle —
+    /// the engine locks `allowRunMoves` per-session, so we throw away the
+    /// current session and start a new one with the requested ruleset.
+    /// Also clears any in-progress save (the old game is gone).
+    public func restart(allowRunMoves: Bool) {
+        cancelInFlight()
+        load(level: session.config, allowRunMoves: allowRunMoves)
+        let store = progressStore
+        Task { await store.clearInProgress() }
+    }
+
     public func requestHint() {
         guard inFlightMove == nil, session.status.isActive else { return }
         hintedMove = solver.hint(
@@ -299,6 +311,22 @@ public final class BallSortViewModel {
             allowRunMoves: session.allowRunMoves
         )
         await progressStore.saveInProgress(snapshot)
+    }
+
+    // MARK: - Run-moves preference (UserDefaults)
+
+    /// Persisted user preference for `allowRunMoves`. Stored as a `Bool` —
+    /// when the key is absent (first launch), reads as `false`. Used by
+    /// ``BallSortGameView`` to default new sessions to the player's last
+    /// choice, and by ``SettingsSheet`` to write the choice back.
+    public static let preferredRunMovesKey = "BallSort.preferredRunMoves"
+
+    public static func loadPreferredRunMoves() -> Bool {
+        UserDefaults.standard.bool(forKey: preferredRunMovesKey)
+    }
+
+    public static func savePreferredRunMoves(_ value: Bool) {
+        UserDefaults.standard.set(value, forKey: preferredRunMovesKey)
     }
 
     /// If the store has a saved in-progress game, load it into a fresh

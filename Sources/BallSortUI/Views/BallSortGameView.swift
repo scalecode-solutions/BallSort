@@ -1,53 +1,58 @@
 import SwiftUI
 import BallSortKit
 
-/// Top-level ball-sort game scene. Renders the play screen for an
-/// already-locked session. Use ``BallSortRootView`` for the full app flow
-/// (title screen → game) or instantiate this directly to embed the play
-/// surface in a host hierarchy.
+/// Drop-in ball-sort game scene.
 ///
-/// ### Standalone (skip the title screen)
+/// `BallSortGameView` is the package's recommended entry point — no
+/// navigation wrapper, so hosts can embed it inside their own
+/// `NavigationStack` without nesting issues.
+///
+/// ### Standalone
 /// ```swift
-/// BallSortGameView(allowRunMoves: false)               // classic mode, level 1
-/// BallSortGameView(initialLevelNumber: 5, allowRunMoves: true)
+/// BallSortGameView()                       // owns the screen, internal header
+/// BallSortGameView(initialLevelNumber: 5)  // jump to a specific level
 /// ```
 ///
 /// ### Embedded in a host
 /// Pass `embedded: true` to hide the internal title row (the host's nav bar
 /// supplies the title). Pass `isShowingStats: $yourBinding` /
-/// `isShowingLevels: $yourBinding` and add your own toolbar buttons; the same
-/// sheets pop up.
+/// `isShowingLevels: $yourBinding` / `isShowingSettings: $yourBinding` and
+/// add your own toolbar buttons; the same sheets pop up.
 public struct BallSortGameView: View {
 
     @State private var model: BallSortViewModel
     @State private var internalIsShowingStats = false
     @State private var internalIsShowingLevels = false
+    @State private var internalIsShowingSettings = false
     @Environment(\.ballTheme) private var theme
-    @Environment(\.dismiss) private var dismiss
 
     private let embedded: Bool
     private let externalStatsBinding: Binding<Bool>?
     private let externalLevelsBinding: Binding<Bool>?
-    /// When non-nil, a back chevron is shown in the internal header and tapping
-    /// it dismisses this view (used when pushed onto a `NavigationStack`).
-    private let canDismiss: Bool
+    private let externalSettingsBinding: Binding<Bool>?
 
+    /// Create a fresh game.
+    ///
+    /// - Parameter allowRunMoves: `nil` (default) reads the persisted user
+    ///   preference (`BallSortViewModel.loadPreferredRunMoves()`). Pass an
+    ///   explicit `true`/`false` to override.
     public init(
         progressStore: any ProgressStore = UserDefaultsProgressStore(),
         pack: LevelPack = .bundled,
         initialLevelNumber: Int = 1,
-        allowRunMoves: Bool = false,
+        allowRunMoves: Bool? = nil,
         embedded: Bool = false,
-        showsBackButton: Bool = false,
         isShowingStats: Binding<Bool>? = nil,
-        isShowingLevels: Binding<Bool>? = nil
+        isShowingLevels: Binding<Bool>? = nil,
+        isShowingSettings: Binding<Bool>? = nil
     ) {
         let config = pack.level(number: initialLevelNumber) ?? LevelConfig.tutorial
         let tubes = LevelGenerator().generate(config)
+        let runMoves = allowRunMoves ?? BallSortViewModel.loadPreferredRunMoves()
         let session = GameSession(
             config: config,
             tubes: tubes,
-            allowRunMoves: allowRunMoves
+            allowRunMoves: runMoves
         )
         _model = State(initialValue: BallSortViewModel(
             session: session,
@@ -55,24 +60,24 @@ public struct BallSortGameView: View {
             pack: pack
         ))
         self.embedded = embedded
-        self.canDismiss = showsBackButton
         self.externalStatsBinding = isShowingStats
         self.externalLevelsBinding = isShowingLevels
+        self.externalSettingsBinding = isShowingSettings
     }
 
     /// Construct a view around an already-existing view-model (advanced use).
     public init(
         model: BallSortViewModel,
         embedded: Bool = false,
-        showsBackButton: Bool = false,
         isShowingStats: Binding<Bool>? = nil,
-        isShowingLevels: Binding<Bool>? = nil
+        isShowingLevels: Binding<Bool>? = nil,
+        isShowingSettings: Binding<Bool>? = nil
     ) {
         _model = State(initialValue: model)
         self.embedded = embedded
-        self.canDismiss = showsBackButton
         self.externalStatsBinding = isShowingStats
         self.externalLevelsBinding = isShowingLevels
+        self.externalSettingsBinding = isShowingSettings
     }
 
     private var statsBinding: Binding<Bool> {
@@ -89,6 +94,13 @@ public struct BallSortGameView: View {
         )
     }
 
+    private var settingsBinding: Binding<Bool> {
+        externalSettingsBinding ?? Binding(
+            get: { internalIsShowingSettings },
+            set: { internalIsShowingSettings = $0 }
+        )
+    }
+
     public var body: some View {
         ZStack(alignment: .top) {
             theme.pageBackground
@@ -98,18 +110,20 @@ public struct BallSortGameView: View {
                 if !embedded {
                     Header(
                         runMovesEnabled: model.runMovesEnabled,
-                        onBack: canDismiss ? { dismiss() } : nil,
-                        showStats: { statsBinding.wrappedValue = true },
-                        showLevels: { levelsBinding.wrappedValue = true }
+                        showLevels: { levelsBinding.wrappedValue = true },
+                        showSettings: { settingsBinding.wrappedValue = true }
                     )
                     .padding(.horizontal)
                     .padding(.bottom, 6)
                 }
 
-                BoardStatusStrip(model: model)
-                    .padding(.horizontal)
-                    .padding(.top, 8)
-                    .padding(.bottom, 4)
+                BoardStatusStrip(
+                    model: model,
+                    onShowStats: { statsBinding.wrappedValue = true }
+                )
+                .padding(.horizontal)
+                .padding(.top, 8)
+                .padding(.bottom, 4)
 
                 ControlBar(model: model)
                     .padding(.horizontal)
@@ -154,22 +168,22 @@ public struct BallSortGameView: View {
                 .ballTheme(theme)
                 .presentationDetents([.medium, .large])
         }
+        .sheet(isPresented: settingsBinding) {
+            SettingsSheet(model: model)
+                .ballTheme(theme)
+                .presentationDetents([.medium, .large])
+        }
     }
 }
 
 private struct Header: View {
     @Environment(\.ballTheme) private var theme
     var runMovesEnabled: Bool
-    /// When non-nil, a back chevron is rendered on the leading edge.
-    var onBack: (() -> Void)?
-    var showStats: () -> Void
     var showLevels: () -> Void
+    var showSettings: () -> Void
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
-            if let onBack {
-                chromeButton(systemImage: "chevron.backward", label: "Back", action: onBack)
-            }
             VStack(alignment: .leading, spacing: 2) {
                 Text("Ball Sort")
                     .font(.system(.largeTitle, design: .rounded).weight(.bold))
@@ -183,7 +197,7 @@ private struct Header: View {
             }
             Spacer()
             chromeButton(systemImage: "square.grid.2x2.fill", label: "Levels", action: showLevels)
-            chromeButton(systemImage: "chart.bar.fill", label: "Stats", action: showStats)
+            chromeButton(systemImage: "gearshape.fill", label: "Settings", action: showSettings)
         }
     }
 
